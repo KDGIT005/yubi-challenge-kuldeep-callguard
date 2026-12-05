@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Callable, Sequence
 
 from auditor.ingest import IngestedItem
+from auditor.masking import mask_pii
 from auditor.models import (
     AuditResult,
     Confidence,
@@ -80,7 +81,7 @@ def evaluate_item(
     item: IngestedItem,
     policy: PolicyConfig,
     rules: Sequence[tuple[str, RuleEvaluator]] | None = None,
-    mask_fn: Callable[[str], str] | None = None,
+    mask_fn: Callable[[str], str] | None = mask_pii,
 ) -> AuditResult:
     """Evaluate one streamed item safely; errors fail closed to HUMAN_REVIEW (I2)."""
     if item.is_quarantined or item.call is None:

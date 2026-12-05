@@ -137,9 +137,10 @@ def test_cli_runs_on_sample_file(tmp_path: Path) -> None:
         REPO_ROOT / "config" / "policy.yaml",
         out_file,
     )
-    assert counts["total"] == 7
-    assert counts["PASS"] == 2
-    assert counts["FAIL"] == 2
-    assert counts["HUMAN_REVIEW"] == 3
+    assert counts["total"] == 12
+    assert counts["PASS"] == 3
+    assert counts["FAIL"] == 5
+    assert counts["HUMAN_REVIEW"] == 4
     assert counts["quarantined"] == 3
+    assert counts["PASS"] + counts["FAIL"] + counts["HUMAN_REVIEW"] + counts["duplicates_skipped"] == counts["total"]
     assert out_file.exists()
