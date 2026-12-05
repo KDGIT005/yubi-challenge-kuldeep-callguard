@@ -46,6 +46,9 @@ JSONL Stream -> [ingest.py: SHA-256 + quarantine (I2)]
 make run    # Builds python:3.12.8-slim image and audits data/sample/calls.jsonl with --network none
 make test   # Runs pytest + Hypothesis invariant suite inside --network none container
 make bench  # Generates 100,000 seeded synthetic calls and benchmarks throughput/latency/memory
+
+# Equivalent direct Docker commands (if GNU Make is not installed):
+docker build -t yubi-auditor:1.0.0 . && docker run --rm --network none -v "$(pwd)/output:/app/output" yubi-auditor:1.0.0
 ```
 
 ## Local Python Development
