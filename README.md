@@ -70,10 +70,15 @@ python scripts/benchmark.py --count 100000 --seed 42 --policy config/policy.yaml
 
 ## Evaluation & Benchmarks
 
-- `scripts/evaluate.py` reports per-rule precision, recall, and confusion matrices separately for synthetic data and `data/holdout/` (hand-written unseen transcripts, never used to tune rules). Synthetic scores are inflated because the generator and rules share assumptions.
-- `scripts/benchmark.py` (`count=100000`, `seed=42`, Windows 11, 12-core AMD64, Python 3.14.0, 7.4 GB RAM):
-  - Per-call latency (`n=5,000`): `p50 = 0.2915 ms`, `p95 = 0.4754 ms`, `p99 = 0.6210 ms`
-  - Streaming Python heap peak (5k slice): `4.84 MiB`
-  - 1 worker: `39.617s` (`2,524.2 calls/s`, peak RSS `42.25 MiB`)
-  - 2 workers: `22.183s` (`4,507.9 calls/s`, `1.79x`, peak RSS `48.35 MiB`)
-  - 4 workers: `11.981s` (`8,346.8 calls/s`, `3.31x`, peak RSS `50.45 MiB`)
+- `scripts/evaluate.py` reports per-rule precision, recall, and confusion matrices separately for synthetic data (`1.0000` across `R1`–`R8` on `n=5,000`, inflated because generator and rules share assumptions) and `data/holdout/` (reserved for hand-written unseen transcripts, never used to tune rules).
+- Benchmarks below were measured on the current code on **host Python 3.14.0** (Windows 11, AMD64, 12 logical cores, 7.4 GB RAM) because Docker was not installed locally; run `make bench` inside the `python:3.12.8-slim` container on a Docker-enabled host to measure container Python 3.12.8 directly:
+  - **100,000 standard calls (`3–4` turns, `seed=42`)**:
+    - Per-call latency (`n=5,000`): `p50 = 0.4297 ms`, `p95 = 0.7561 ms`, `p99 = 0.9480 ms`; 5k heap peak: `5.04 MiB`
+    - 1 worker: `89.121s` (`1,122.1 calls/s`, peak RSS `42.78 MiB`)
+    - 2 workers: `35.653s` (`2,804.8 calls/s`, `2.50x`, peak RSS `49.29 MiB`)
+    - 4 workers: `20.069s` (`4,982.9 calls/s`, `4.44x`, peak RSS `51.01 MiB`)
+  - **10,000 long calls (`20–60` turns, `seed=42`, ~400k turns/run)**:
+    - Per-call latency (`n=5,000`): `p50 = 3.3193 ms`, `p95 = 6.5669 ms`, `p99 = 9.7136 ms`; 5k heap peak: `13.91 MiB`
+    - 1 worker: `50.952s` (`196.3 calls/s`, peak RSS `57.18 MiB`)
+    - 2 workers: `23.077s` (`433.3 calls/s`, `2.21x`, peak RSS `67.69 MiB`)
+    - 4 workers: `16.636s` (`601.1 calls/s`, `3.06x`, peak RSS `76.01 MiB`)
