@@ -46,5 +46,5 @@ Measured on Windows 11 (AMD64, 12 logical cores, 7.4 GB RAM, Python 3.14.0) usin
 Single-node multiprocessing + SQLite comfortably processes 100k calls in ~12 seconds. At 10x (1M calls/day): (1) SQLite's single-writer lock across containers bottlenecks—migrate to sharded PostgreSQL with the same `(call_id, content_hash, policy_version)` unique constraint; (2) single-file JSONL ingestion lags—consume partitioned Kafka/SQS streams; (3) large single-file HTML tables bloat browsers—paginate drill-downs via indexed queries.
 
 ## 8. AI Assistance Audit Log
-- **Tools used**: Antigravity (Gemini) for architecture, code, and test authoring; `[Add any other tools used, e.g., Claude, if applicable]`.
+- **Tools used**: Antigravity (Gemini) for architecture, implementation, and test authoring.
 - **Real flaw caught & fixed**: `words_to_digit_sequences` initially merged multi-digit tokens across punctuation, turning ISO timestamps (`2026-12-05 20:15:00`) and CSS `rgba(...)` values into false 10-digit PII alerts in HTML tests. Fixed by restricting sequence extraction to single-digit tokens and spoken digit words while preserving punctuation boundaries.
