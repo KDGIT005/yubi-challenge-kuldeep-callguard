@@ -3,6 +3,8 @@ FROM python:3.12.8-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app/src \
+    HOME=/tmp \
+    PYTEST_ADDOPTS="-o cache_dir=/tmp/.pytest_cache" \
     AUDITOR_OFFLINE=1
 
 WORKDIR /app
@@ -19,7 +21,9 @@ COPY tests /app/tests
 
 RUN useradd --create-home --shell /bin/sh auditor \
     && mkdir -p /app/output \
-    && chown -R auditor:auditor /app
+    && chown -R auditor:auditor /app \
+    && chmod -R a+rX /app \
+    && chmod 0777 /app/output
 
 USER auditor
 

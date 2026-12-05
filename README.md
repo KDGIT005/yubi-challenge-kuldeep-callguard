@@ -49,7 +49,10 @@ make test   # Runs pytest + Hypothesis invariant suite inside --network none con
 make bench  # Generates 100,000 seeded synthetic calls and benchmarks throughput/latency/memory
 
 # Equivalent direct Docker commands (if GNU Make is not installed):
-docker build -t yubi-auditor:1.0.0 . && docker run --rm --network none -v "$(pwd)/output:/app/output" yubi-auditor:1.0.0
+# Linux / macOS (matches host UID so mounted output/ is writable):
+docker build -t yubi-auditor:1.0.0 . && mkdir -p output && docker run --rm --network none --user "$(id -u):$(id -g)" -v "$(pwd)/output:/app/output" yubi-auditor:1.0.0
+# Windows PowerShell:
+# docker build -t yubi-auditor:1.0.0 .; New-Item -ItemType Directory -Force output | Out-Null; docker run --rm --network none -v "${PWD}/output:/app/output" yubi-auditor:1.0.0
 ```
 
 ## Local Python Development

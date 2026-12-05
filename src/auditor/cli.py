@@ -9,6 +9,7 @@ from pathlib import Path
 
 from auditor.pipeline import run_pipeline
 from auditor.report import generate_report_from_db
+from auditor.store import AuditStore
 
 
 def run_audit(
@@ -103,7 +104,17 @@ def main(argv: list[str] | None = None) -> int:
             workers=args.workers,
             chunk_size=args.chunk_size,
         )
-        print(json.dumps(counts, indent=2))
+        payload: dict[str, object] = dict(counts)
+        if args.db is not None and args.db.exists():
+            with AuditStore(args.db) as store:
+                payload["db_totals"] = store.summary_counts()
+        if counts.get("duplicates_skipped", 0) > 0:
+            payload["note"] = (
+                f"{counts['duplicates_skipped']} duplicate record(s) skipped by idempotency (I4) "
+                f"because {args.db} already contains those (call_id, content_hash, policy_version) entries. "
+                "See db_totals for cumulative persisted verdicts."
+            )
+        print(json.dumps(payload, indent=2))
         return 0
 
     if args.command == "report":
