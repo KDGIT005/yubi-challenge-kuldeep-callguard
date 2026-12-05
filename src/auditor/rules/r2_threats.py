@@ -36,7 +36,10 @@ _CONFIRMED_THREAT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "public shaming",
         re.compile(
             r"\b(?:"
-            r"(?:shame|humiliate|defame|expose|beizzati|izzat\s+kharab|izzat\s+utaar|izzat\s+mitti|naam\s+kharab|badnaam|tamasha)\s*(?:you|your|tumhari|aapki|in\s+front\s+of|publicly|kar|denge|karenge)?\b|"
+            r"(?<!\ba\s)\b(?:shame|humiliate|defame|expose)\s+(?:you|your|him|her|them|family|in\s+front\s+of|publicly|online|on\s+social\s+media)\b|"
+            r"(?:will|going\s+to|threaten\s+to)\s+(?:shame|humiliate|defame|expose)\b|"
+            r"(?:izzat\s+(?:kharab|utaar|mitti)|naam\s+kharab)\b|"
+            r"(?:beizzati|badnaam|tamasha)\s+(?:kar|karenge|kar\s+denge|hogi|bana)\b|"
             r"(?:sabke\s+saamne|padosiyon\s+ke\s+saamne|society\s+mein|colony\s+mein)[^,.;!?]{0,25}\b(?:bata|dikha|poster|tamasha|izzat|shame|expose)\b|"
             r"(?:post|put|share|send|viral)\s+(?:your\s+)?(?:photo|poster|details|name|defaulter)\s+(?:on\s+)?(?:whatsapp|social\s+media|facebook|instagram|colony|society|neighbors|neighbours|padosi)\b|"
             r"(?:tell|inform|batayenge|bata\s+denge)\s+(?:your\s+)?(?:neighbors|neighbours|padosi|colony|society|mohalla)\b"
