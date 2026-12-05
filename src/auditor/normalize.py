@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from functools import lru_cache
 
 _ZERO_WIDTH_RE = re.compile(r"[\u200b\u200c\u200d\ufeff\u00ad]")
 _SPACED_LETTERS_RE = re.compile(
@@ -12,6 +13,11 @@ _SPACED_LETTERS_RE = re.compile(
 _REPEAT_3_RE = re.compile(r"([a-z])\1{2,}")
 _REPEAT_2_RE = re.compile(r"([a-z])\1+")
 _WHITESPACE_RE = re.compile(r"\s+")
+_OBFUSCATE_PUNCT_RE = re.compile(r"(?<=[a-z0-9])[*_]+(?=[a-z0-9])")
+_TOKEN_RE = re.compile(r"[a-z0-9@$!]+|[.,;!?'\-]+")
+_PUNCT_SPACE_RE = re.compile(r"\s+([.,;!?])")
+_CURRENCY_NUM_RE = re.compile(r"^(?:rs|inr)\d+$")
+_HAS_ALPHA_RE = re.compile(r"[a-z]")
 
 _LEET_MAP = str.maketrans({
     "0": "o",
@@ -148,34 +154,36 @@ def _collapse_spaced(match: re.Match[str]) -> str:
 
 def _deleet_token(token: str) -> str:
     # Preserve pure numbers and currency-prefixed numbers (e.g., 4500, rs4500)
-    if token.isdigit() or re.fullmatch(r"(?:rs|inr)\d+", token):
+    if token.isdigit() or _CURRENCY_NUM_RE.match(token):
         return token
-    if any("a" <= ch <= "z" for ch in token):
+    if _HAS_ALPHA_RE.search(token):
         return token.translate(_LEET_MAP)
     return token
 
 
+@lru_cache(maxsize=16)
 def normalize_text(text: str, *, compact: bool = False) -> str:
     """Normalise Unicode, case, spaced-out letters, leetspeak, repeats, and Hinglish variants."""
     cleaned = unicodedata.normalize("NFKC", text)
     cleaned = _ZERO_WIDTH_RE.sub("", cleaned).lower()
     # Replace common obfuscating punctuation inside words while preserving clause boundaries
-    cleaned = re.sub(r"(?<=[a-z0-9])[*_]+(?=[a-z0-9])", "", cleaned)
+    cleaned = _OBFUSCATE_PUNCT_RE.sub("", cleaned)
     cleaned = _SPACED_LETTERS_RE.sub(_collapse_spaced, cleaned)
 
-    tokens = re.findall(r"[a-z0-9@$!]+|[.,;!?'\-]+", cleaned)
+    tokens = _TOKEN_RE.findall(cleaned)
     norm_tokens: list[str] = []
+    repeat_re = _REPEAT_2_RE if compact else _REPEAT_3_RE
     for tok in tokens:
         if tok in {".", ",", ";", "!", "?"}:
             norm_tokens.append(tok)
             continue
         tok = _deleet_token(tok)
-        tok = _REPEAT_2_RE.sub(r"\1", tok) if compact else _REPEAT_3_RE.sub(r"\1", tok)
+        tok = repeat_re.sub(r"\1", tok)
         tok = _HINGLISH_ALIASES.get(tok, tok)
         norm_tokens.append(tok)
 
     joined = " ".join(norm_tokens)
-    joined = re.sub(r"\s+([.,;!?])", r"\1", joined)
+    joined = _PUNCT_SPACE_RE.sub(r"\1", joined)
     return _WHITESPACE_RE.sub(" ", joined).strip()
 
 
