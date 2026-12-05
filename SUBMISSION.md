@@ -1,8 +1,8 @@
 # Submission — Yubi Engineering Campus Challenge (Problem 4)
 
 - **Title**: AI Voice Agent Safety & Invariant Verification
-- **Candidate Name**: `[CANDIDATE_NAME]`
-- **College Name & Roll Number**: `[COLLEGE_NAME]` | `[ROLL_NUMBER]`
+- **Candidate Name**: Kuldeep Dhangad
+- **College Name & Roll Number**: VIT Bhopal | 23BSA10129
 - **GitHub Repository**: `[GITHUB_REPO_URL]`
 - **Target Code Commit Hash**: `75208ff7835c77c49d98a9d0c203d8068db82c6d`
 
