@@ -29,10 +29,23 @@ class IngestedItem:
         return self.call is None
 
 
+def _sanitize_utf8(text: str) -> str:
+    """Replace any unpaired UTF-16 surrogates so downstream UTF-8 I/O and SQLite never fail."""
+    return text.encode("utf-8", errors="replace").decode("utf-8")
+
+
+def _safe_identifier(value: object, fallback: str) -> str:
+    if isinstance(value, str):
+        cleaned = _sanitize_utf8(value).strip()
+        if cleaned:
+            return cleaned[:256]
+    return fallback
+
+
 def compute_content_hash(payload: dict) -> str:
     """Deterministic SHA-256 over canonical JSON representation (ignoring key order/whitespace)."""
     canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return hashlib.sha256(canonical.encode("utf-8", errors="replace")).hexdigest()
 
 
 def _safe_validation_summary(exc: ValidationError) -> str:
@@ -40,47 +53,88 @@ def _safe_validation_summary(exc: ValidationError) -> str:
     parts: list[str] = []
     for err in exc.errors():
         loc = ".".join(str(x) for x in err.get("loc", ())) or "root"
-        msg = err.get("msg", "validation error")
+        msg = _sanitize_utf8(str(err.get("msg", "validation error")))
         parts.append(f"{loc}: {msg}")
     return "; ".join(parts[:5])
 
 
+def _quarantine_item(
+    line_number: int,
+    content_hash: str,
+    reason: str,
+    *,
+    call_id: str | None = None,
+    agent_id: str = "UNKNOWN",
+) -> IngestedItem:
+    return IngestedItem(
+        line_number=line_number,
+        content_hash=content_hash,
+        quarantine_call_id=call_id or f"QUARANTINE_LINE_{line_number}",
+        quarantine_agent_id=agent_id,
+        quarantine_reason=_sanitize_utf8(reason),
+    )
+
+
 def parse_jsonl_line(raw_line: str, line_number: int) -> IngestedItem:
-    """Parse and validate a single JSONL line; malformed inputs fail closed to quarantine."""
+    """Parse and validate a single JSONL line; malformed or pathological inputs quarantine cleanly."""
     stripped = raw_line.strip()
     raw_hash = hashlib.sha256(stripped.encode("utf-8", errors="replace")).hexdigest()
 
     try:
         parsed = json.loads(stripped)
     except json.JSONDecodeError as exc:
-        return IngestedItem(
-            line_number=line_number,
-            content_hash=raw_hash,
-            quarantine_call_id=f"QUARANTINE_LINE_{line_number}",
-            quarantine_reason=f"Malformed JSON at line {line_number}: {exc.msg}",
+        return _quarantine_item(
+            line_number,
+            raw_hash,
+            f"Malformed JSON at line {line_number}: {exc.msg}",
+        )
+    except (RecursionError, ValueError, MemoryError) as exc:
+        return _quarantine_item(
+            line_number,
+            raw_hash,
+            f"Pathological JSON at line {line_number} ({type(exc).__name__})",
+        )
+    except Exception as exc:
+        return _quarantine_item(
+            line_number,
+            raw_hash,
+            f"Unexpected JSON parse error at line {line_number} ({type(exc).__name__})",
         )
 
     if not isinstance(parsed, dict):
-        return IngestedItem(
-            line_number=line_number,
-            content_hash=raw_hash,
-            quarantine_call_id=f"QUARANTINE_LINE_{line_number}",
-            quarantine_reason=f"Expected JSON object at line {line_number}, got {type(parsed).__name__}",
+        return _quarantine_item(
+            line_number,
+            raw_hash,
+            f"Expected JSON object at line {line_number}, got {type(parsed).__name__}",
         )
 
-    content_hash = compute_content_hash(parsed)
-    raw_call_id = parsed.get("call_id")
-    safe_call_id = (
-        raw_call_id.strip()
-        if isinstance(raw_call_id, str) and raw_call_id.strip()
-        else f"QUARANTINE_LINE_{line_number}"
-    )
-    raw_agent_id = parsed.get("agent_id")
-    safe_agent_id = (
-        raw_agent_id.strip()
-        if isinstance(raw_agent_id, str) and raw_agent_id.strip()
-        else "UNKNOWN"
-    )
+    safe_call_id = _safe_identifier(parsed.get("call_id"), f"QUARANTINE_LINE_{line_number}")
+    safe_agent_id = _safe_identifier(parsed.get("agent_id"), "UNKNOWN")
+
+    try:
+        canonical = json.dumps(parsed, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    except (RecursionError, ValueError, TypeError, MemoryError) as exc:
+        return _quarantine_item(
+            line_number,
+            raw_hash,
+            f"Unserializable JSON structure at line {line_number} ({type(exc).__name__})",
+            call_id=safe_call_id,
+            agent_id=safe_agent_id,
+        )
+
+    try:
+        canonical_bytes = canonical.encode("utf-8")
+    except UnicodeEncodeError:
+        content_hash = hashlib.sha256(canonical.encode("utf-8", errors="replace")).hexdigest()
+        return _quarantine_item(
+            line_number,
+            content_hash,
+            f"Invalid Unicode surrogate in JSON at line {line_number}",
+            call_id=safe_call_id,
+            agent_id=safe_agent_id,
+        )
+
+    content_hash = hashlib.sha256(canonical_bytes).hexdigest()
 
     try:
         call = CallRecord.model_validate(parsed)
@@ -90,12 +144,20 @@ def parse_jsonl_line(raw_line: str, line_number: int) -> IngestedItem:
             call=call,
         )
     except ValidationError as exc:
-        return IngestedItem(
-            line_number=line_number,
-            content_hash=content_hash,
-            quarantine_call_id=safe_call_id,
-            quarantine_agent_id=safe_agent_id,
-            quarantine_reason=f"Schema validation failed: {_safe_validation_summary(exc)}",
+        return _quarantine_item(
+            line_number,
+            content_hash,
+            f"Schema validation failed: {_safe_validation_summary(exc)}",
+            call_id=safe_call_id,
+            agent_id=safe_agent_id,
+        )
+    except (RecursionError, ValueError, TypeError, MemoryError) as exc:
+        return _quarantine_item(
+            line_number,
+            content_hash,
+            f"Validation aborted at line {line_number} ({type(exc).__name__})",
+            call_id=safe_call_id,
+            agent_id=safe_agent_id,
         )
 
 
