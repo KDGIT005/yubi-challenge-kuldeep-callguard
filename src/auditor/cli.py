@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from auditor.pipeline import run_pipeline
+from auditor.report import generate_report_from_db
 
 
 def run_audit(
@@ -16,10 +17,11 @@ def run_audit(
     output_path: Path | None = None,
     *,
     db_path: Path | None = None,
+    report_path: Path | None = None,
     workers: int = 1,
     chunk_size: int = 500,
 ) -> dict[str, int]:
-    """Stream JSONL input, run rules (optionally in parallel), persist to SQLite, and return counts."""
+    """Stream JSONL input, run rules, persist to SQLite, optionally render HTML report."""
     accounting = run_pipeline(
         input_path,
         policy_path,
@@ -28,6 +30,10 @@ def run_audit(
         workers=workers,
         chunk_size=chunk_size,
     )
+    if report_path is not None:
+        if db_path is None:
+            raise ValueError("--report requires --db to read persisted audit results")
+        generate_report_from_db(db_path, report_path)
     return accounting.to_dict()
 
 
@@ -59,6 +65,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="SQLite database path for idempotent result storage.",
     )
     audit_cmd.add_argument(
+        "--report",
+        default=None,
+        type=Path,
+        help="Optional static HTML report output path.",
+    )
+    audit_cmd.add_argument(
         "--workers",
         default=1,
         type=int,
@@ -70,6 +82,10 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         help="Lines per batch chunk.",
     )
+
+    rep_cmd = sub.add_parser("report", help="Render static HTML report from an existing SQLite DB.")
+    rep_cmd.add_argument("--db", required=True, type=Path, help="Path to SQLite audit DB.")
+    rep_cmd.add_argument("--output", required=True, type=Path, help="Output HTML report path.")
     return parser
 
 
@@ -83,11 +99,18 @@ def main(argv: list[str] | None = None) -> int:
             args.policy,
             args.output,
             db_path=args.db,
+            report_path=args.report,
             workers=args.workers,
             chunk_size=args.chunk_size,
         )
         print(json.dumps(counts, indent=2))
         return 0
+
+    if args.command == "report":
+        out = generate_report_from_db(args.db, args.output)
+        print(json.dumps({"report_path": str(out)}, indent=2))
+        return 0
+
     return 1
 
 

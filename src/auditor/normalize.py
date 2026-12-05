@@ -188,15 +188,15 @@ def normalize_text(text: str, *, compact: bool = False) -> str:
 
 
 def words_to_digit_sequences(text: str) -> list[str]:
-    """Extract continuous digit runs formed from spoken digit words (min length 4)."""
+    """Extract continuous digit runs formed from spoken digit words or single-digit tokens (min length 4)."""
     cleaned = unicodedata.normalize("NFKC", text).lower()
     cleaned = _ZERO_WIDTH_RE.sub("", cleaned)
-    tokens = re.findall(r"[a-z0-9]+", cleaned)
+    tokens = re.findall(r"[a-z0-9]+|[.,;!?()/:]", cleaned)
 
     runs: list[str] = []
     current: list[str] = []
     for tok in tokens:
-        if tok.isdigit():
+        if len(tok) == 1 and tok.isdigit():
             current.append(tok)
         elif tok in _WORD_TO_DIGIT:
             # Avoid turning standalone English "no" into "9" unless already inside a digit run

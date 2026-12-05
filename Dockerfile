@@ -24,4 +24,4 @@ RUN useradd --create-home --shell /bin/sh auditor \
 USER auditor
 
 ENTRYPOINT ["python"]
-CMD ["-m", "auditor.cli", "audit", "--input", "data/sample/calls.jsonl", "--policy", "config/policy.yaml", "--output", "output/results.jsonl"]
+CMD ["-m", "auditor.cli", "audit", "--input", "data/sample/calls.jsonl", "--policy", "config/policy.yaml", "--output", "output/results.jsonl", "--db", "output/audit.db", "--report", "output/report.html", "--workers", "2"]
