@@ -7,7 +7,7 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-from auditor.masking import mask_pii
+from auditor.masking import mask_identifier, mask_pii
 from auditor.store import AuditStore
 
 
@@ -35,7 +35,9 @@ def _build_aggregates(rows: list[dict]) -> dict:
         if row["conflict_flag"]:
             totals["conflicts"] += 1
 
-        ag = by_agent[row["agent_id"]]
+        safe_call_id = mask_identifier(row["call_id"])
+        safe_agent_id = mask_identifier(row["agent_id"])
+        ag = by_agent[safe_agent_id]
         ag["total"] += 1
         if verdict in ag:
             ag[verdict] += 1
@@ -63,8 +65,8 @@ def _build_aggregates(rows: list[dict]) -> dict:
             })
 
         drilldown.append({
-            "call_id": row["call_id"],
-            "agent_id": row["agent_id"],
+            "call_id": safe_call_id,
+            "agent_id": safe_agent_id,
             "policy_version": row["policy_version"],
             "verdict": verdict,
             "quarantined": bool(row["quarantined"]),

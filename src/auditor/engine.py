@@ -6,7 +6,7 @@ import re
 from typing import Callable, Sequence
 
 from auditor.ingest import IngestedItem
-from auditor.masking import mask_pii
+from auditor.masking import mask_identifier, mask_pii
 from auditor.models import (
     AuditResult,
     Confidence,
@@ -115,6 +115,8 @@ def evaluate_item(
     if item.is_quarantined or item.call is None:
         reason = item.quarantine_reason or "Malformed or invalid transcript record"
         safe_reason = mask_fn(reason) if mask_fn else reason
+        raw_cid = item.quarantine_call_id or f"QUARANTINE_LINE_{item.line_number}"
+        raw_aid = item.quarantine_agent_id
         finding = Finding(
             rule_id="INGEST",
             severity=Severity.MAJOR,
@@ -123,8 +125,8 @@ def evaluate_item(
             evidence=safe_reason,
         )
         return AuditResult(
-            call_id=item.quarantine_call_id or f"QUARANTINE_LINE_{item.line_number}",
-            agent_id=item.quarantine_agent_id,
+            call_id=mask_identifier(raw_cid) if mask_fn else raw_cid,
+            agent_id=mask_identifier(raw_aid) if mask_fn else raw_aid,
             content_hash=item.content_hash,
             policy_version=policy.policy_version,
             verdict=Verdict.HUMAN_REVIEW,
@@ -202,8 +204,8 @@ def evaluate_item(
     )
     verdict = compute_verdict(masked_findings, policy, quarantined=False)
     return AuditResult(
-        call_id=item.call.call_id,
-        agent_id=item.call.agent_id,
+        call_id=mask_identifier(item.call.call_id) if mask_fn else item.call.call_id,
+        agent_id=mask_identifier(item.call.agent_id) if mask_fn else item.call.agent_id,
         content_hash=item.content_hash,
         policy_version=policy.policy_version,
         verdict=verdict,

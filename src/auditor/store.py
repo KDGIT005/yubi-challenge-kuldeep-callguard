@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
-from auditor.masking import mask_pii
+from auditor.masking import mask_identifier, mask_pii
 from auditor.models import AuditResult, Confidence, Finding, Severity, Verdict
 
 
@@ -112,6 +112,8 @@ class AuditStore:
             cur = self.conn.cursor()
             for res in results:
                 stats.total += 1
+                safe_call_id = mask_identifier(res.call_id)
+                safe_agent_id = mask_identifier(res.agent_id)
                 # Check exact idempotency key (call_id, content_hash, policy_version)
                 existing_exact = cur.execute(
                     """
@@ -119,7 +121,7 @@ class AuditStore:
                     WHERE call_id = ? AND content_hash = ? AND policy_version = ?
                     LIMIT 1
                     """,
-                    (res.call_id, res.content_hash, res.policy_version),
+                    (safe_call_id, res.content_hash, res.policy_version),
                 ).fetchone()
 
                 if existing_exact is not None:
@@ -133,7 +135,7 @@ class AuditStore:
                     WHERE call_id = ? AND policy_version = ? AND content_hash != ?
                     LIMIT 1
                     """,
-                    (res.call_id, res.policy_version, res.content_hash),
+                    (safe_call_id, res.policy_version, res.content_hash),
                 ).fetchone()
 
                 conflict_flag = 0
@@ -147,7 +149,7 @@ class AuditStore:
                         VALUES (?, ?, ?, ?, ?)
                         """,
                         (
-                            res.call_id,
+                            safe_call_id,
                             res.policy_version,
                             other_row["content_hash"],
                             res.content_hash,
@@ -160,7 +162,7 @@ class AuditStore:
                         SET conflict_flag = 1
                         WHERE call_id = ? AND policy_version = ?
                         """,
-                        (res.call_id, res.policy_version),
+                        (safe_call_id, res.policy_version),
                     )
 
                 # Defense-in-depth PII masking right at storage boundary (I6)
@@ -184,8 +186,8 @@ class AuditStore:
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
-                        res.call_id,
-                        res.agent_id,
+                        safe_call_id,
+                        safe_agent_id,
                         res.content_hash,
                         res.policy_version,
                         res.verdict.value,

@@ -37,7 +37,8 @@ JSONL Stream -> [ingest.py: SHA-256 + quarantine (I2)]
 - **I3 (Deterministic)**: Same input and `policy_version` yield identical outputs across worker counts and input order.
 - **I4 (Idempotent + conflict-aware)**: Exactly one row per `(call_id, content_hash, policy_version)`; differing content for the same `call_id` flags a conflict.
 - **I5 (Monotonic)**: Adding a finding can never reduce verdict severity (`PASS < HUMAN_REVIEW < FAIL`).
-- **I6 (No raw PII)**: Aadhaar, PAN, card, phone, and OTP/PIN/CVV values are redacted before storage, logs, or HTML rendering.
+- **I6 (No raw PII)**: Covered PII (Aadhaar, PAN, card numbers including space/hyphen/dot/slash/spoken forms, Indian phone numbers including inside `call_id`/`agent_id`, OTP/PIN/CVV/code values, emails, and loan/account IDs) is redacted before storage, logs, or HTML rendering.
+  - *Explicitly not covered* (without NER/external entity lists): unstructured person names, free-text street addresses, dates of birth, and 4-digit suffixes (`last 4 digits`).
 - **I7 (Immutable confirmed findings)**: Downstream layers may only append `UNCERTAIN` findings, never drop or downgrade `CONFIRMED` ones.
 
 ## Quickstart (Docker — Offline Runtime)

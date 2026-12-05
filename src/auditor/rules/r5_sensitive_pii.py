@@ -32,7 +32,7 @@ _SOLICIT_VERB_RE = re.compile(
 )
 
 _PAN_RE = re.compile(r"(?<![a-z0-9])[a-z]{5}[0-9]{4}[a-z](?![a-z0-9])")
-_AADHAAR_OR_CARD_DIGITS_RE = re.compile(r"(?<!\d)\d(?:[\s-]?\d){11,18}(?!\d)")
+_AADHAAR_OR_CARD_DIGITS_RE = re.compile(r"(?<!\d)\d(?:[\s./-]?\d){11,18}(?!\d)")
 
 
 def _mask_non_secret_postal_pin(clause: str) -> str:
