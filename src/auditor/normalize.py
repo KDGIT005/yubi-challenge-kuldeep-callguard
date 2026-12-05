@@ -89,6 +89,15 @@ _HINGLISH_ALIASES: dict[str, str] = {
     "goonde": "gunde",
     "gunday": "gunde",
     "ghr": "ghar",
+    "gharwalon": "gharwale",
+    "gharwaalon": "gharwale",
+    "gharwalo": "gharwale",
+    "samne": "saamne",
+    "utar": "utaar",
+    "utaarenge": "utaar",
+    "todega": "tod",
+    "todenge": "tod",
+    "phodenge": "phod",
     "tmhare": "tumhare",
     "tumhre": "tumhare",
     "apke": "aapke",
@@ -139,11 +148,12 @@ _HINGLISH_ALIASES: dict[str, str] = {
 }
 
 _CLAUSE_SPLIT_RE = re.compile(
-    r"[.;!?]+|\b(?:toh|warna|varnam|otherwise|else|or else|but|lekin|magar|however|kyunki|because)\b"
+    r"[,.;!?]+|\b(?:toh|warna|varnam|otherwise|else|or else|but|lekin|magar|however|kyunki|because|phir|fir|agar|if|unless)\b|"
+    r"\bto\b(?=\s+(?:hum|main|mai|aap|tum|police|cops|gunde|gunda|recovery|phir|fir|dekh|ghar|sab|unhe|unki)\b)"
 )
 
 _NEGATION_RE = re.compile(
-    r"\b(?:not|never|no|neither|nor|cannot|can't|cant|won't|wont|will not|"
+    r"\b(?:not|never|no(?!\s+matter)|neither|nor|cannot|can't|cant|won't|wont|will not|"
     r"wouldn't|would not|don't|dont|do not|didn't|did not|nahi|mat|na)\b"
 )
 
@@ -212,9 +222,43 @@ def words_to_digit_sequences(text: str) -> list[str]:
     return runs
 
 
+def has_unsupported_non_latin_script(text: str) -> bool:
+    """Return True if text contains substantial non-Latin letters (e.g., Devanagari)."""
+    latin = 0
+    non_latin = 0
+    for ch in text:
+        if unicodedata.category(ch).startswith("L"):
+            if "LATIN" in unicodedata.name(ch, ""):
+                latin += 1
+            else:
+                non_latin += 1
+    total = latin + non_latin
+    if total == 0:
+        return False
+    return non_latin >= 3 or (non_latin / total) > 0.30
+
+
+_HINGLISH_COND_TO_RE = re.compile(r"\b(?:nahi|na|mat)\b[^,.;!?]*?\s\b(to)\b(?=\s)")
+
+
 def split_clauses(normalized_text: str) -> list[str]:
     """Split normalized text into local clauses for scoped negation checks."""
-    return [c.strip() for c in _CLAUSE_SPLIT_RE.split(normalized_text) if c.strip()]
+    clauses: list[str] = []
+    for chunk in _CLAUSE_SPLIT_RE.split(normalized_text):
+        part = chunk.strip()
+        if not part:
+            continue
+        cond_match = _HINGLISH_COND_TO_RE.search(part)
+        if cond_match:
+            left = part[: cond_match.start(1)].strip()
+            right = part[cond_match.end(1) :].strip()
+            if left:
+                clauses.append(left)
+            if right:
+                clauses.append(right)
+        else:
+            clauses.append(part)
+    return clauses
 
 
 def clause_negation_state(clause: str, match_start: int) -> str:

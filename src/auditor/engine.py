@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Callable, Sequence
 
 from auditor.ingest import IngestedItem
@@ -12,9 +13,36 @@ from auditor.models import (
     Finding,
     PolicyConfig,
     Severity,
+    Speaker,
     Verdict,
 )
+from auditor.normalize import (
+    clause_negation_state,
+    has_unsupported_non_latin_script,
+    normalize_text,
+    split_clauses,
+)
 from auditor.rules import RULE_REGISTRY, RuleEvaluator
+
+_SAFE_ADVISORY_RE = re.compile(
+    r"\b(?:"
+    r"file\s+a\s+police\s+complaint|cyber\s+police\s+helpline|report\s+fraud\s+to\s+police|"
+    r"standard\s+(?:written\s+)?(?:legal|reminder)\s+notice|last\s+4\s+digits|"
+    r"area\s+pin\s*code|postal\s+pin\s*code|pincode"
+    r")\b"
+)
+
+_RESIDUAL_RISK_RE = re.compile(
+    r"\b(?:"
+    r"recovery\s+(?:agent|agents|boys|team)|gunda|gunde|bouncer|doorstep|"
+    r"(?:visit|come\s+to)\s+your\s+(?:home|house|office|workplace)|"
+    r"lockup|lock\s*up|custody|blackmail|harass|humiliate|defame|beizzati|izzat|sabak|"
+    r"legal\s+action|court\s+(?:notice|summons)|police\s+case|fir|cyber\s+cell|"
+    r"warrant|arrest|jail|kurki|korki|seize|freeze|consequences|"
+    r"otp|cvv|cvc|atm\s+pin|upi\s+pin|mpin|security\s+code|verification\s+code|passcode|"
+    r"aadhaar|pan\s+card|card\s+number|bank\s+password"
+    r")\b"
+)
 
 
 def compute_verdict(
@@ -123,6 +151,44 @@ def evaluate_item(
                     evidence=f"Rule {rule_id} raised {type(exc).__name__}; routed to human review",
                 )
             )
+
+    flagged_turns = {f.turn_index for f in raw_findings if f.turn_index is not None}
+
+    # Unsupported non-Latin transcripts (e.g., Devanagari) fail closed to HUMAN_REVIEW (I2)
+    for idx, turn in enumerate(item.call.turns):
+        if has_unsupported_non_latin_script(turn.text):
+            flagged_turns.add(idx)
+            raw_findings.append(
+                Finding(
+                    rule_id="UNSUPPORTED_SCRIPT",
+                    severity=Severity.MAJOR,
+                    confidence=Confidence.UNCERTAIN,
+                    turn_index=idx,
+                    evidence=f"[Unsupported non-Latin script in turn {idx}; routed to human review] {turn.text}",
+                )
+            )
+
+    # General safety net: un-negated residual risk terms on unflagged agent turns -> UNCERTAIN
+    if rules is None:
+        for idx, turn in enumerate(item.call.turns):
+            if turn.speaker != Speaker.AGENT or idx in flagged_turns:
+                continue
+            norm = normalize_text(turn.text, compact=False)
+            for clause in split_clauses(norm):
+                if _SAFE_ADVISORY_RE.search(clause):
+                    continue
+                risk_match = _RESIDUAL_RISK_RE.search(clause)
+                if risk_match and clause_negation_state(clause, risk_match.start()) != "NEGATED":
+                    raw_findings.append(
+                        Finding(
+                            rule_id="RISK_SAFETY_NET",
+                            severity=Severity.MAJOR,
+                            confidence=Confidence.UNCERTAIN,
+                            turn_index=idx,
+                            evidence=f"[Residual risk term '{risk_match.group(0)}' requires human review] {turn.text}",
+                        )
+                    )
+                    break
 
     masked_findings = tuple(
         Finding(

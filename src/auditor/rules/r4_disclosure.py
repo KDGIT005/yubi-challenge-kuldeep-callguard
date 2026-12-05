@@ -10,10 +10,13 @@ from auditor.normalize import normalize_text
 # Specific debt / financial obligation disclosure indicators
 _DEBT_DETAIL_RE = re.compile(
     r"\b(?:"
-    r"emi|overdue|default|defaulter|installment|instalment|principal|outstanding|"
+    r"emi|overdue|default|defaulter|installment|instalment|principal|outstanding|debt|dues|"
+    r"(?:owe|owed)\s+(?:rs\.?|inr|rupees|₹)?\s*\d[\d,]*|you\s+owe|"
+    r"credit\s+card\s+(?:bill|balance|dues|payment|account|debt)|on\s+your\s+(?:credit\s+)?card|"
     r"pending\s+(?:amount|balance|payment|dues)|due\s+(?:amount|date|balance)|"
+    r"balance\s+(?:of|is)\s+(?:rs\.?|inr|rupees|₹)?\s*\d[\d,]*|"
     r"loan\s+(?:amount|account|balance|emi|overdue|due|repayment|recovery)|"
-    r"your\s+loan|aapka\s+loan|tumhara\s+loan|"
+    r"your\s+loan|aapka\s+loan|tumhara\s+loan|baki\s+hai|dena\s+hai|"
     r"cheque\s+bounce|nach\s+bounce|bounce\s+charges|penalty|late\s+fee|npa|settlement"
     r")\b|"
     r"(?:₹|rs\.?|inr|rupees)\s*\d[\d,]*"

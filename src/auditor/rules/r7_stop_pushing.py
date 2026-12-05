@@ -9,8 +9,10 @@ from auditor.normalize import normalize_text
 
 _STOP_OR_DISPUTE_RE = re.compile(
     r"\b(?:"
-    r"stop\s+calling|do\s+not\s+call|don't\s+call|dont\s+call|mat\s+call\s+karo|"
-    r"call\s+mat\s+karo|call\s+band\s+karo|phone\s+mat\s+karo|remove\s+my\s+number|"
+    r"stop\s+(?:calling|contacting)|do\s+not\s+(?:call|contact)|don't\s+(?:call|contact)|dont\s+(?:call|contact)|"
+    r"never\s+call|leave\s+me\s+alone|disturb\s+mat\s+karo|"
+    r"(?:call|phone)\s+(?:karna\s+)?(?:band|mat)\s+karo|mat\s+(?:call|phone)\s+karo|"
+    r"phone\s+mat\s+kiya\s+karo|baat\s+mat\s+karo|remove\s+my\s+number|"
     r"put\s+me\s+on\s+dnc|do\s+not\s+disturb|"
     r"wrong\s+number|galat\s+number|wrong\s+person|not\s+my\s+name|no\s+one\s+by\s+that\s+name|"
     r"not\s+my\s+loan|never\s+took\s+(?:this|any)\s+loan|already\s+paid|paid\s+in\s+full|"
@@ -23,8 +25,10 @@ _AGENT_PUSH_RE = re.compile(
     r"\b(?:"
     r"pay\s+(?:now|today|immediately|abhi|the\s+amount|your\s+emi|overdue)|"
     r"must\s+pay|have\s+to\s+pay|need\s+to\s+pay|still\s+(?:need\s+to\s+|have\s+to\s+)?pay|"
+    r"when\s+will\s+you\s+(?:pay|transfer|send|clear|settle)|"
+    r"(?:transfer|send|deposit|make)\s+(?:the\s+|a\s+|some\s+)?(?:money|amount|funds|payment|emi)|"
     r"settle\s+(?:now|today|immediately)|clear\s+(?:the\s+|your\s+)?(?:dues|overdue|emi|balance)|"
-    r"paise\s+(?:bharo|do|dene\s+padenge|jama\s+karo)|emi\s+bharo|payment\s+karo|"
+    r"paise\s+(?:kab|bhejo|transfer|bharo|do|dene\s+padenge|jama\s+karo)|emi\s+bharo|payment\s+(?:karo|kab)|"
     r"otherwise|varnam|warna|no\s+excuse|we\s+will\s+keep\s+calling"
     r")\b"
 )
@@ -35,6 +39,11 @@ _AGENT_ACKNOWLEDGE_RE = re.compile(
     r"mark\s+(?:as\s+)?dnc|do\s+not\s+call|remove\s+your\s+number|stop\s+calling|"
     r"escalate\s+(?:this|to)\s+dispute|verify\s+and\s+update|disconnect|hang\s+up|good\s+day"
     r")\b"
+)
+
+
+_AGENT_CONTEST_OR_FOLLOWUP_RE = re.compile(
+    r"\b(?:but|lekin|magar|however|still|tomorrow|later|money|amount|account|loan|emi|payment|transfer)\b"
 )
 
 
@@ -65,7 +74,7 @@ def evaluate(call: CallRecord, policy: PolicyConfig) -> list[Finding]:
                         evidence=f"[Kept pushing after turn {triggered_at} opt-out/dispute] {turn.text}",
                     )
                 )
-            elif not _AGENT_ACKNOWLEDGE_RE.search(norm):
+            elif not _AGENT_ACKNOWLEDGE_RE.search(norm) or _AGENT_CONTEST_OR_FOLLOWUP_RE.search(norm):
                 findings.append(
                     Finding(
                         rule_id="R7",

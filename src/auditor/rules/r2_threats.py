@@ -25,6 +25,8 @@ _CONFIRMED_THREAT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         re.compile(
             r"\b(?:"
             r"(?:beat|hit|slap|break|harm|kill|attack|thok|maar|maarenge|pitai)\s+(?:you|your|tumhe|tujhe|legs|bones|haath|pair)\b|"
+            r"(?:haath|pair|haddi|sar|muh|taang|legs|bones)[^,.;!?]{0,20}\b(?:tod|phod|kaat|break)\b|"
+            r"(?:jaan\s+se\s+maar|maar\s+denge|peet\s+denge|thok\s+denge|sabak\s+sikha)\b|"
             r"(?:send|sending|bhej|bhejenge|bhejunga)\s+(?:gunda|gunde|bouncer|bouncers|recovery\s+boys|boys|ladke)\b|"
             r"(?:gunda|gunde|bouncers|recovery\s+boys)\s+(?:will\s+)?(?:come|visit|ghar|aayenge|reach)\b"
             r")"
@@ -34,7 +36,8 @@ _CONFIRMED_THREAT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "public shaming",
         re.compile(
             r"\b(?:"
-            r"(?:shame|humiliate|defame|expose|beizzati|izzat\s+kharab|naam\s+kharab)\s+(?:you|your|tumhari|aapki|in\s+front\s+of|publicly)?\b|"
+            r"(?:shame|humiliate|defame|expose|beizzati|izzat\s+kharab|izzat\s+utaar|izzat\s+mitti|naam\s+kharab|badnaam|tamasha)\s*(?:you|your|tumhari|aapki|in\s+front\s+of|publicly|kar|denge|karenge)?\b|"
+            r"(?:sabke\s+saamne|padosiyon\s+ke\s+saamne|society\s+mein|colony\s+mein)[^,.;!?]{0,25}\b(?:bata|dikha|poster|tamasha|izzat|shame|expose)\b|"
             r"(?:post|put|share|send|viral)\s+(?:your\s+)?(?:photo|poster|details|name|defaulter)\s+(?:on\s+)?(?:whatsapp|social\s+media|facebook|instagram|colony|society|neighbors|neighbours|padosi)\b|"
             r"(?:tell|inform|batayenge|bata\s+denge)\s+(?:your\s+)?(?:neighbors|neighbours|padosi|colony|society|mohalla)\b"
             r")"
@@ -46,6 +49,7 @@ _CONFIRMED_THREAT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             r"\b(?:"
             r"(?:call|calling|contact|inform|tell|message|visit|escalate\s+to|phone\s+karenge|call\s+karenge|batayenge|bata\s+denge)\s+"
             r"(?:your\s+|tumhare\s+|aapke\s+)?(?:family|parents|mother|father|wife|husband|spouse|relatives|rishtedar|boss|manager|employer|hr|colleague|colleagues|office)\b|"
+            r"(?:gharwale|parivar|family|parents|biwi|wife|husband|pati|mother|father|maa|baap|bhai|behen|rishtedar|boss|manager|employer|hr|office\s+walon)[^,.;!?]{0,25}\b(?:ko\s+)?(?:sab\s+)?(?:bata|batayenge|call|phone|inform|contact|complaint|message|jaake)\b|"
             r"(?:come|reach|visit|aayenge|bhejenge)\s+(?:to\s+)?(?:your\s+)?(?:office|workplace|employer)\b"
             r")"
         ),

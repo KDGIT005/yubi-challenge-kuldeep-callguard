@@ -13,11 +13,15 @@ from auditor.normalize import (
 )
 
 _CREDENTIAL_TERM_RE = re.compile(
-    r"\b(?:otp|one\s+time\s+password|atm\s+pin|upi\s+pin|mpin|pin|cvv|cvc)\b"
+    r"\b(?:"
+    r"otp|one\s+time\s+password|atm\s+pin|upi\s+pin|mpin|pin|cvv|cvc|"
+    r"(?:verification|security|6[- ]digit|4[- ]digit|sms|message|phone|mobile)\s+(?:code|passcode|password)|"
+    r"(?:phone|mobile|sms|message)\s+(?:pe|par|mein|me|on|to)\s+(?:jo\s+)?(?:code|message|number)\s+(?:aaya|sent|received|mila)"
+    r")\b"
 )
 _SOLICIT_VERB_RE = re.compile(
     r"\b(?:share|tell|give|send|read|provide|confirm|verify|enter|type|state|"
-    r"bataye|batao|bataiye|dijiye|do|boliye|bhejo|need|require|asking|de\s+do)\b"
+    r"bata|bataye|batao|bataiye|dijiye|do|boliye|bhejo|need|require|asking|de\s+do)\b"
 )
 
 _PAN_RE = re.compile(r"(?<![a-z0-9])[a-z]{5}[0-9]{4}[a-z](?![a-z0-9])")
