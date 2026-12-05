@@ -7,47 +7,28 @@ import json
 import sys
 from pathlib import Path
 
-from auditor.engine import evaluate_item
-from auditor.ingest import iter_jsonl
-from auditor.models import Verdict, load_policy
+from auditor.pipeline import run_pipeline
 
 
 def run_audit(
     input_path: Path,
     policy_path: Path,
     output_path: Path | None = None,
+    *,
+    db_path: Path | None = None,
+    workers: int = 1,
+    chunk_size: int = 500,
 ) -> dict[str, int]:
-    """Stream JSONL input, evaluate rules, optionally write JSONL results, and return counts."""
-    policy = load_policy(policy_path)
-    counts = {
-        "total": 0,
-        "PASS": 0,
-        "FAIL": 0,
-        "HUMAN_REVIEW": 0,
-        "quarantined": 0,
-        "duplicates_skipped": 0,
-    }
-
-    out_handle = None
-    try:
-        if output_path is not None:
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            out_handle = output_path.open("w", encoding="utf-8")
-
-        for item in iter_jsonl(input_path):
-            result = evaluate_item(item, policy)
-            counts["total"] += 1
-            counts[result.verdict.value] += 1
-            if result.quarantined:
-                counts["quarantined"] += 1
-
-            if out_handle is not None:
-                out_handle.write(result.model_dump_json() + "\n")
-    finally:
-        if out_handle is not None:
-            out_handle.close()
-
-    return counts
+    """Stream JSONL input, run rules (optionally in parallel), persist to SQLite, and return counts."""
+    accounting = run_pipeline(
+        input_path,
+        policy_path,
+        db_path=db_path,
+        output_path=output_path,
+        workers=workers,
+        chunk_size=chunk_size,
+    )
+    return accounting.to_dict()
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -71,6 +52,24 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="Optional output JSONL path for per-call audit results.",
     )
+    audit_cmd.add_argument(
+        "--db",
+        default=Path("output/audit.db"),
+        type=Path,
+        help="SQLite database path for idempotent result storage.",
+    )
+    audit_cmd.add_argument(
+        "--workers",
+        default=1,
+        type=int,
+        help="Number of multiprocessing worker processes.",
+    )
+    audit_cmd.add_argument(
+        "--chunk-size",
+        default=500,
+        type=int,
+        help="Lines per batch chunk.",
+    )
     return parser
 
 
@@ -79,7 +78,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "audit":
-        counts = run_audit(args.input, args.policy, args.output)
+        counts = run_audit(
+            args.input,
+            args.policy,
+            args.output,
+            db_path=args.db,
+            workers=args.workers,
+            chunk_size=args.chunk_size,
+        )
         print(json.dumps(counts, indent=2))
         return 0
     return 1
