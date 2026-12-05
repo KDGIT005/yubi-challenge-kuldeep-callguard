@@ -47,3 +47,21 @@ def test_benchmark_smoke_run(tmp_path: Path) -> None:
     assert bench["runs"][0]["accounting"]["total"] == 100
     assert bench["runs"][0]["process_peak_rss_mb"] is not None
     assert bench["per_call_latency_ms"]["p99_ms"] >= bench["per_call_latency_ms"]["p50_ms"]
+
+
+def test_long_calls_20_to_60_turns_generate_and_evaluate_cleanly(tmp_path: Path) -> None:
+    import json
+
+    calls = tmp_path / "long_calls.jsonl"
+    labels = tmp_path / "long_labels.jsonl"
+    generate_dataset(calls, count=80, seed=99, labels_path=labels, min_turns=20, max_turns=60)
+
+    lines = [json.loads(line) for line in calls.read_text(encoding="utf-8").splitlines()]
+    assert len(lines) == 80
+    assert all(20 <= len(rec["turns"]) <= 60 for rec in lines)
+
+    report = evaluate_dataset(calls, labels, REPO_ROOT / "config" / "policy.yaml")
+    assert report["evaluated_calls"] == 80
+    for metrics in report["per_rule"].values():
+        assert metrics["precision"] == 1.0
+        assert metrics["recall"] == 1.0

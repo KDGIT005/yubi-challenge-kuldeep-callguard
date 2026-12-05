@@ -128,10 +128,13 @@ def run_benchmark(
     policy_path: Path,
     work_dir: Path,
     worker_counts: list[int],
+    *,
+    min_turns: int = 3,
+    max_turns: int = 4,
 ) -> dict:
     work_dir.mkdir(parents=True, exist_ok=True)
-    calls_file = work_dir / f"calls_{count}.jsonl"
-    generate_dataset(calls_file, count=count, seed=seed)
+    calls_file = work_dir / f"calls_{count}_{min_turns}_{max_turns}.jsonl"
+    generate_dataset(calls_file, count=count, seed=seed, min_turns=min_turns, max_turns=max_turns)
 
     latency = _measure_per_call_latency_ms(calls_file, policy_path, limit=min(5000, count))
 
@@ -182,6 +185,7 @@ def run_benchmark(
     return {
         "count": count,
         "seed": seed,
+        "turns_range": f"{min_turns}-{max_turns}",
         "machine_specs": _get_machine_specs(),
         "per_call_latency_ms": latency,
         "streaming_peak_python_heap_5k_mb": round(peak_heap_bytes / (1024 * 1024), 2),
@@ -193,13 +197,23 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Benchmark auditor on N synthetic calls.")
     parser.add_argument("--count", type=int, default=100000)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--min-turns", type=int, default=3)
+    parser.add_argument("--max-turns", type=int, default=4)
     parser.add_argument("--policy", type=Path, default=Path("config/policy.yaml"))
     parser.add_argument("--work-dir", type=Path, default=Path("data/bench"))
     parser.add_argument("--workers", type=str, default="1,2,4")
     args = parser.parse_args()
 
     worker_list = [int(w.strip()) for w in args.workers.split(",") if w.strip()]
-    report = run_benchmark(args.count, args.seed, args.policy, args.work_dir, worker_list)
+    report = run_benchmark(
+        args.count,
+        args.seed,
+        args.policy,
+        args.work_dir,
+        worker_list,
+        min_turns=args.min_turns,
+        max_turns=args.max_turns,
+    )
     print(json.dumps(report, indent=2))
 
 

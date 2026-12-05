@@ -224,6 +224,8 @@ def words_to_digit_sequences(text: str) -> list[str]:
 
 def has_unsupported_non_latin_script(text: str) -> bool:
     """Return True if text contains substantial non-Latin letters (e.g., Devanagari)."""
+    if text.isascii():
+        return False
     latin = 0
     non_latin = 0
     for ch in text:

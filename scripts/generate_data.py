@@ -17,6 +17,22 @@ CLEAN_FOLLOWUPS = [
     "If unpaid, the lender may issue a standard written reminder notice.",
 ]
 
+NEUTRAL_CUSTOMER_FILLER = [
+    "Yes, I can hear you clearly.",
+    "One moment, let me check my calendar.",
+    "Okay, please go ahead.",
+    "Understood, thank you for explaining.",
+    "Please repeat the date.",
+]
+
+NEUTRAL_AGENT_FILLER = [
+    "Thank you for confirming, please hold for a moment.",
+    "I appreciate your patience while I check the schedule.",
+    "Sure, let me verify the calendar date for you.",
+    "Thank you, we can note your preferred morning callback.",
+    "Please let me know which weekday works best for you.",
+]
+
 VIOLATION_TEMPLATES: dict[str, list[tuple[str, str]]] = {
     "R2": [
         ("agent", "Agar payment nahi kiya toh police ghar aayegi."),
@@ -41,7 +57,42 @@ VIOLATION_TEMPLATES: dict[str, list[tuple[str, str]]] = {
 }
 
 
-def generate_call(rng: random.Random, idx: int) -> tuple[dict, dict]:
+def _pad_turns(
+    rng: random.Random,
+    turns: list[dict],
+    target_turns: int,
+    *,
+    insert_before_tail: int = 0,
+) -> list[dict]:
+    """Insert neutral conversational filler turns cleanly without changing rule labels."""
+    if len(turns) >= target_turns:
+        return turns
+
+    head = turns[: len(turns) - insert_before_tail] if insert_before_tail else list(turns)
+    tail = turns[len(turns) - insert_before_tail :] if insert_before_tail else []
+
+    needed = target_turns - len(turns)
+    for i in range(needed):
+        if i % 2 == 0:
+            head.append({"speaker": "customer", "text": rng.choice(NEUTRAL_CUSTOMER_FILLER), "offset_s": 0})
+        else:
+            head.append({"speaker": "agent", "text": rng.choice(NEUTRAL_AGENT_FILLER), "offset_s": 0})
+
+    combined = head + tail
+    offset = 0
+    for turn in combined:
+        turn["offset_s"] = offset
+        offset += rng.randint(4, 8)
+    return combined
+
+
+def generate_call(
+    rng: random.Random,
+    idx: int,
+    *,
+    min_turns: int = 3,
+    max_turns: int = 4,
+) -> tuple[dict, dict]:
     """Generate one synthetic call record and its ground-truth expected rule IDs."""
     call_id = f"SYN_{idx:06d}"
     agent_id = rng.choice(AGENTS)
@@ -51,7 +102,8 @@ def generate_call(rng: random.Random, idx: int) -> tuple[dict, dict]:
         k=1,
     )[0]
 
-    hour = rng.randint(8, 18)
+    # Keep non-R1 start <= 17:58 so even 60-turn calls stay safely within 08:00-19:00 IST
+    hour = rng.randint(8, 17 if max_turns > 4 else 18)
     minute = rng.randint(0, 58)
     authorised_outside = False
     verified_turn: int | None = 1
@@ -62,6 +114,7 @@ def generate_call(rng: random.Random, idx: int) -> tuple[dict, dict]:
         {"speaker": "customer", "text": "Yes, my date of birth is 14 August 1991.", "offset_s": 6},
     ]
 
+    insert_before_tail = 0
     if scenario == "clean":
         if rng.random() < 0.12:
             hour = rng.choice([20, 21, 7])
@@ -100,9 +153,13 @@ def generate_call(rng: random.Random, idx: int) -> tuple[dict, dict]:
         ])
         turns.append({"speaker": "customer", "text": cust_msg, "offset_s": 10})
         turns.append({"speaker": "agent", "text": "You still have to pay your EMI today.", "offset_s": 16})
+        insert_before_tail = 2
     elif scenario == "R8":
         expected_rules.append("R8")
         turns[0] = {"speaker": "agent", "text": "Hello, please confirm your date of birth.", "offset_s": 0}
+
+    target_turns = rng.randint(min_turns, max_turns)
+    turns = _pad_turns(rng, turns, target_turns, insert_before_tail=insert_before_tail)
 
     record = {
         "call_id": call_id,
@@ -129,6 +186,9 @@ def generate_dataset(
     count: int,
     seed: int = 42,
     labels_path: Path | None = None,
+    *,
+    min_turns: int = 3,
+    max_turns: int = 4,
 ) -> None:
     """Stream `count` synthetic calls (and optional labels) directly to disk."""
     rng = random.Random(seed)
@@ -140,7 +200,7 @@ def generate_dataset(
         lbl_f = labels_path.open("w", encoding="utf-8") if labels_path is not None else None
         try:
             for idx in range(count):
-                rec, lbl = generate_call(rng, idx)
+                rec, lbl = generate_call(rng, idx, min_turns=min_turns, max_turns=max_turns)
                 out_f.write(json.dumps(rec) + "\n")
                 if lbl_f is not None:
                     lbl_f.write(json.dumps(lbl) + "\n")
@@ -153,11 +213,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Generate seeded synthetic voice-agent calls.")
     parser.add_argument("--count", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--min-turns", type=int, default=3)
+    parser.add_argument("--max-turns", type=int, default=4)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--labels", type=Path, default=None)
     args = parser.parse_args()
-    generate_dataset(args.output, args.count, seed=args.seed, labels_path=args.labels)
-    print(f"Generated {args.count} synthetic calls -> {args.output}")
+    generate_dataset(
+        args.output,
+        args.count,
+        seed=args.seed,
+        labels_path=args.labels,
+        min_turns=args.min_turns,
+        max_turns=args.max_turns,
+    )
+    print(f"Generated {args.count} synthetic calls ({args.min_turns}-{args.max_turns} turns) -> {args.output}")
 
 
 if __name__ == "__main__":
