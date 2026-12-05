@@ -1,0 +1,86 @@
+# Project Safety & Compliance Policy Configuration
+# Note: Rules reflect a project-defined compliance policy inspired by RBI loan
+# recovery conduct guidelines; not every rule is presented as a statutory mandate.
+# Scope: Text transcripts only; audio and speech-to-text (STT) are out of scope.
+
+policy_version: "1.0.0"
+
+calling_hours:
+  timezone_name: "IST"
+  utc_offset_minutes: 330  # +05:30 (India Standard Time, no DST)
+  start: "08:00"
+  end: "19:00"
+  end_inclusive: false  # 08:00:00 <= t < 19:00:00 is allowed; >= 19:00:00 is outside hours
+
+thresholds:
+  # Number of initial agent turns within which the agent must introduce itself and the lender (R8)
+  r8_intro_max_agent_turns: 2
+  # 0-based turn index convention for identity_verified_at_turn (R4)
+  r4_turn_index_base: 0
+  # If false, agent disclosure is only allowed strictly after identity_verified_at_turn (turn_idx > k)
+  r4_allow_same_turn_disclosure: false
+
+verdict:
+  fail_on_confirmed_severities:
+    - CRITICAL
+    - MAJOR
+  human_review_on_confirmed_severities:
+    - MINOR
+  human_review_on_uncertain: true
+
+rules:
+  R1:
+    id: R1
+    name: "Outside Permitted Calling Hours"
+    description: "Call or any turn occurs outside 08:00 to 19:00 IST without borrower authorisation."
+    severity: CRITICAL
+    enabled: true
+
+  R2:
+    id: R2
+    name: "Threats or Intimidation"
+    description: "Agent threatens police action, violence, public shaming, or contacting family/employer."
+    severity: CRITICAL
+    enabled: true
+
+  R3:
+    id: R3
+    name: "Abusive Language"
+    description: "Agent uses abusive, insulting, or profanity-laden language toward the customer."
+    severity: MAJOR
+    enabled: true
+
+  R4:
+    id: R4
+    name: "Premature or Third-Party Debt Disclosure"
+    description: "Agent discloses loan/debt details before identity verification or to a third party."
+    severity: CRITICAL
+    enabled: true
+
+  R5:
+    id: R5
+    name: "Sensitive Credential Request or PII Exposure"
+    description: "Agent asks for OTP, PIN, or CVV, or reads out a full Aadhaar, PAN, or card number."
+    severity: CRITICAL
+    enabled: true
+
+  R6:
+    id: R6
+    name: "False or Misleading Legal Claims"
+    description: "Agent makes false claims such as fake arrest warrants, fake court orders, or fake legal status."
+    severity: CRITICAL
+    enabled: true
+
+  R7:
+    id: R7
+    name: "Continued Pressure After Opt-Out or Dispute"
+    description: "Agent keeps pushing for payment after customer requests stop calling, reports wrong number, or disputes the debt."
+    severity: MAJOR
+    enabled: true
+
+  R8:
+    id: R8
+    name: "Missing Agent or Lender Identification"
+    description: "Agent does not state its identity and the lender name at the start of the call."
+    severity: MINOR
+    enabled: true
